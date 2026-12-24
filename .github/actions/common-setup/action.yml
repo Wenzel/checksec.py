@@ -16,13 +16,10 @@ runs:
 
     - name: Default shell
       run: |
-        if [ "$RUNNER_OS" == "Linux" ]; then
-              echo shellos=bash >> $GITHUB_ENV
-        elif [ "$RUNNER_OS" == "Windows" ]; then
+        if [ "$RUNNER_OS" == "Windows" ]; then
               echo shellos=powershell >> $GITHUB_ENV
         else
-              echo "$RUNNER_OS not supported"
-              exit 1
+              echo shellos=bash >> $GITHUB_ENV
         fi
       shell: bash
 

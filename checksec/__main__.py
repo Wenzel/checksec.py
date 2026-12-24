@@ -16,12 +16,13 @@ import logging
 import os
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
-from typing import Iterator, List, Optional, Union
+from typing import Dict, Iterator, List, Optional, Union
 
 from docopt import docopt
 
 from .elf import ELFChecksecData, ELFSecurity, get_libc, is_elf
 from .errors import ErrorParsingFailed
+from .macho import MachOChecksecData, is_macho, macho_checksec_state
 from .output import JSONOutput, RichOutput
 from .pe import PEChecksecData, PESecurity, is_pe
 from .utils import lief_set_logging
@@ -42,7 +43,7 @@ def walk_filepath_list(filepath_list: List[Path], recursive: bool = False) -> It
             yield path
 
 
-def checksec_file(filepath: Path) -> Union["ELFChecksecData", "PEChecksecData"]:
+def checksec_file(filepath: Path) -> Union["ELFChecksecData", "PEChecksecData", Dict[str, "MachOChecksecData"]]:
     """Check the security of a given file. Workers main execution"""
     logging.debug("Worker %s: checking %s", os.getpid(), filepath)
     if not filepath.exists():
@@ -51,6 +52,8 @@ def checksec_file(filepath: Path) -> Union["ELFChecksecData", "PEChecksecData"]:
         binary = ELFSecurity(filepath)
     elif is_pe(filepath):
         binary = PESecurity(filepath)
+    elif is_macho(filepath):
+        return macho_checksec_state(filepath)
     else:
         raise NotImplementedError
     return binary.checksec_state
@@ -130,7 +133,7 @@ def main(args):
                         except ErrorParsingFailed:
                             logging.debug("%s LIEF parsing failed")
                         except NotImplementedError:
-                            logging.debug("%s: Not an ELF/PE. Skipping", filepath)
+                            logging.debug("%s: Not an ELF/PE/Mach-O. Skipping", filepath)
                         else:
                             check_output.add_checksec_result(filepath, data)
                         finally:

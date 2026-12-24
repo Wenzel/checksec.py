@@ -8,6 +8,7 @@ from .errors import ErrorParsingFailed
 
 if TYPE_CHECKING:
     from .elf import ELFChecksecData
+    from .macho import MachOChecksecData
     from .pe import PEChecksecData
 
 
@@ -27,5 +28,5 @@ class BinarySecurity(ABC):
             return self.bin.has_nx
 
     @property
-    def checksec_state(self) -> Union["ELFChecksecData", "PEChecksecData"]:
+    def checksec_state(self) -> Union["ELFChecksecData", "PEChecksecData", "MachOChecksecData"]:
         raise NotImplementedError

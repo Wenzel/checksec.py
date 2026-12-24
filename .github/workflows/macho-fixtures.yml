@@ -1,0 +1,53 @@
+# Builds the Mach-O test binaries, and collects system binaries with the facts reported by Apple's tools
+# The artifact is meant to be downloaded, to update the tests/binaries submodule and to validate the Mach-O checks
+
+name: Mach-O fixtures
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/macho-fixtures.yml
+      - tests/build_macho_fixtures.sh
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+
+      - name: Build fixtures
+        run: sh tests/build_macho_fixtures.sh out/fixtures
+
+      - name: Collect system binaries
+        run: |
+          mkdir -p out/system
+          cp /bin/ls /bin/bash /usr/bin/ssh /usr/bin/sudo /usr/lib/dyld "$(xcrun -f clang)" out/system/
+          cp /Applications/Safari.app/Contents/MacOS/Safari out/system/ || true
+          # first Homebrew libraries and executables, dereferencing the symlinks
+          for f in $(ls /opt/homebrew/lib/*.dylib | head -5) $(ls /opt/homebrew/bin/* | head -40); do
+            if file -L "$f" | grep -q Mach-O; then cp -L "$f" out/system/; fi
+          done
+
+      - name: Collect the facts reported by Apple's tools
+        run: |
+          sw_vers > out/facts.txt
+          clang --version >> out/facts.txt
+          for f in out/fixtures/* out/system/*; do
+            {
+              echo "=== $f"
+              file "$f"
+              otool -arch all -hv "$f"
+              echo "rpaths: $(otool -arch all -l "$f" | grep -c LC_RPATH)"
+              echo "segments: $(otool -arch all -l "$f" | grep segname | sort -u | tr -d '\n')"
+              echo "encryption: $(otool -arch all -l "$f" | grep cryptid | tr -d '\n')"
+              echo "symbols (defined, undefined): $(nm -arch all -U "$f" 2> /dev/null | grep -c .) $(nm -arch all -u "$f" 2> /dev/null | grep -c .)"
+              nm -arch all -m "$f" 2> /dev/null | grep -E "stack_chk|_chk$|objc_release|objc_retain" || true
+              codesign -dvv "$f" 2>&1 || true
+            } >> out/facts.txt
+          done
+
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: macho
+          path: out
