@@ -26,7 +26,7 @@ jobs:
       - name: Collect system binaries
         run: |
           mkdir -p out/system
-          cp /bin/ls /bin/bash /usr/bin/ssh /usr/bin/sudo /usr/lib/dyld "$(xcrun -f clang)" out/system/
+          cp /bin/ls /bin/bash /usr/bin/ssh /usr/bin/curl /usr/lib/dyld "$(xcrun -f clang)" out/system/
           cp /Applications/Safari.app/Contents/MacOS/Safari out/system/ || true
           # first Homebrew libraries and executables, dereferencing the symlinks
           brew=$(brew --prefix)
