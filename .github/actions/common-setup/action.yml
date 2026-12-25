@@ -29,6 +29,8 @@ runs:
         echo "PIPX_HOME=$RUNNER_TEMP/pipx" >> $GITHUB_ENV
         echo "PIPX_BIN_DIR=$RUNNER_TEMP/pipx/bin" >> $GITHUB_ENV
         echo "$RUNNER_TEMP/pipx/bin" >> $GITHUB_PATH
+        # run poetry with the Python that was set up, not the one of the runner image
+        echo "PIPX_DEFAULT_PYTHON=$(python -c 'import sys; print(sys.executable)')" >> $GITHUB_ENV
       shell: bash
 
     - name: Install Poetry
