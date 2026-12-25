@@ -16,14 +16,21 @@ runs:
 
     - name: Default shell
       run: |
-        if [ "$RUNNER_OS" == "Linux" ]; then
-              echo shellos=bash >> $GITHUB_ENV
-        elif [ "$RUNNER_OS" == "Windows" ]; then
+        if [ "$RUNNER_OS" == "Windows" ]; then
               echo shellos=powershell >> $GITHUB_ENV
         else
-              echo "$RUNNER_OS not supported"
-              exit 1
+              echo shellos=bash >> $GITHUB_ENV
         fi
+      shell: bash
+
+    # pipx refuses to install into the runner image's shared /opt/pipx
+    - name: Private pipx home
+      run: |
+        echo "PIPX_HOME=$RUNNER_TEMP/pipx" >> $GITHUB_ENV
+        echo "PIPX_BIN_DIR=$RUNNER_TEMP/pipx/bin" >> $GITHUB_ENV
+        echo "$RUNNER_TEMP/pipx/bin" >> $GITHUB_PATH
+        # run poetry with the Python that was set up, not the one of the runner image
+        echo "PIPX_DEFAULT_PYTHON=$(python -c 'import sys; print(sys.executable)')" >> $GITHUB_ENV
       shell: bash
 
     - name: Install Poetry

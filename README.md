@@ -69,7 +69,7 @@ Supported formats:
 
 - [x] `ELF`
 - [x] `PE`
-- [ ] `Mach-O`
+- [x] `Mach-O` (NX, PIE, Canary, RPATH, Symbols, reported for each architecture of a universal binary)
 
 Based on:
 - [Rich](https://github.com/willmcgugan/rich): Beautiful terminal output formatting

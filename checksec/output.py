@@ -2,7 +2,7 @@ import json
 import logging
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import List, Union
+from typing import Dict, List, Union
 
 from lief.PE import Header
 from rich.console import Console
@@ -10,9 +10,13 @@ from rich.progress import BarColumn, Progress, TextColumn
 from rich.table import Table
 
 from checksec.elf import ELFChecksecData, PIEType, RelroType
+from checksec.macho import MachOChecksecData
 from checksec.pe import PEChecksecData
 
 MACHINE_TYPES = Header.MACHINE_TYPES
+
+# a Mach-O result holds one entry per architecture slice
+ChecksecData = Union[ELFChecksecData, PEChecksecData, Dict[str, MachOChecksecData]]
 
 
 class AbstractChecksecOutput(ABC):
@@ -39,7 +43,7 @@ class AbstractChecksecOutput(ABC):
         pass
 
     @abstractmethod
-    def add_checksec_result(self, filepath: Path, checksec: Union[ELFChecksecData, PEChecksecData]):
+    def add_checksec_result(self, filepath: Path, checksec: ChecksecData):
         """Add a checksec file result to the output"""
         raise NotImplementedError
 
@@ -87,6 +91,15 @@ class RichOutput(AbstractChecksecOutput):
         self.table_pe.add_column("Control Flow Guard", justify="center")
         self.table_pe.add_column("Isolation", justify="center")
         self.table_pe.add_column("Authenticode", justify="center")
+
+        # init Mach-O table
+        self.table_macho = Table(title="Checksec Results: Mach-O", expand=True)
+        self.table_macho.add_column("File", justify="left", header_style="")
+        self.table_macho.add_column("NX", justify="center")
+        self.table_macho.add_column("PIE", justify="center")
+        self.table_macho.add_column("Canary", justify="center")
+        self.table_macho.add_column("RPATH", justify="center")
+        self.table_macho.add_column("Symbols", justify="center")
 
         # init console
         self.console = Console()
@@ -140,7 +153,7 @@ class RichOutput(AbstractChecksecOutput):
         self.process_bar.start()
         self.process_task_id = self.process_bar.add_task("Checking", total=self.total)
 
-    def add_checksec_result(self, filepath: Path, checksec: Union[ELFChecksecData, PEChecksecData]):
+    def add_checksec_result(self, filepath: Path, checksec: ChecksecData):
         logging.debug("result for %s: %s", filepath, checksec)
         if isinstance(checksec, ELFChecksecData):
             row_res: List[str] = []
@@ -304,6 +317,16 @@ class RichOutput(AbstractChecksecOutput):
                 isolation_res,
                 auth_res,
             )
+        elif isinstance(checksec, dict):
+            for arch, macho in checksec.items():
+                self.table_macho.add_row(
+                    f"{filepath} ({arch})",
+                    "[green]Yes" if macho.nx else "[red]No",
+                    "[green]Yes" if macho.pie else "[red]No",
+                    "[green]Yes" if macho.canary else "[red]No",
+                    "[red]Yes" if macho.rpath else "[green]No",
+                    "[red]Yes" if macho.symbols else "[green]No",
+                )
         else:
             raise NotImplementedError
 
@@ -325,6 +348,11 @@ class RichOutput(AbstractChecksecOutput):
                 task_id = self.display_res_bar.add_task("Displaying Results: PE ...", start=False)
                 self.console.print(self.table_pe)
                 self.display_res_bar.remove_task(task_id)
+        if self.table_macho.row_count > 0:
+            with self.display_res_bar:
+                task_id = self.display_res_bar.add_task("Displaying Results: Mach-O ...", start=False)
+                self.console.print(self.table_macho)
+                self.display_res_bar.remove_task(task_id)
 
         self.display_res_bar.stop()
         self.display_res_bar = None
@@ -335,7 +363,7 @@ class JSONOutput(AbstractChecksecOutput):
         super().__init__(libc_detected)
         self.data = {}
 
-    def add_checksec_result(self, filepath: Path, checksec: Union[ELFChecksecData, PEChecksecData]):
+    def add_checksec_result(self, filepath: Path, checksec: ChecksecData):
         if isinstance(checksec, ELFChecksecData):
             self.data[str(filepath.resolve())] = {
                 "relro": checksec.relro.name,
@@ -364,6 +392,8 @@ class JSONOutput(AbstractChecksecOutput):
                 "guard_cf": checksec.guard_cf,
                 "force_integrity": checksec.force_integrity,
             }
+        elif isinstance(checksec, dict):
+            self.data[str(filepath.resolve())] = {arch: macho._asdict() for arch, macho in checksec.items()}
         else:
             raise NotImplementedError
 
