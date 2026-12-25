@@ -23,6 +23,14 @@ runs:
         fi
       shell: bash
 
+    # pipx refuses to install into the runner image's shared /opt/pipx
+    - name: Private pipx home
+      run: |
+        echo "PIPX_HOME=$RUNNER_TEMP/pipx" >> $GITHUB_ENV
+        echo "PIPX_BIN_DIR=$RUNNER_TEMP/pipx/bin" >> $GITHUB_ENV
+        echo "$RUNNER_TEMP/pipx/bin" >> $GITHUB_PATH
+      shell: bash
+
     - name: Install Poetry
       uses: abatilo/actions-poetry@65c61eae400c65c9510a584af85138c1ae19bbc0 # v3.0.2
       with:
